@@ -23,3 +23,21 @@ jobs:
       - name: Check server compiles
         working-directory: server
         run: cargo check
+
+  homebrew-formula:
+    # Checks the script the release workflow uses to update dickwu/homebrew-tap:
+    # shellcheck, then render the formula from the latest published release
+    # and make sure it is valid Ruby with four real sha256 values.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck scripts/update-tap.sh
+      - name: Render formula for the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          scripts/update-tap.sh "${tag#v}" "$RUNNER_TEMP/tap"
+          f="$RUNNER_TEMP/tap/Formula/cron-rs-web.rb"
+          ruby -c "$f"
+          test "$(grep -cE 'sha256 "[0-9a-f]{64}"' "$f")" -eq 4
